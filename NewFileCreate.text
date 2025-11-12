@@ -1,0 +1,349 @@
+// ======================= redux/store.js =======================
+import { configureStore } from "@reduxjs/toolkit";
+import movieReducer from "./movieSlice";
+
+export const store = configureStore({
+  reducer: {
+    movies: movieReducer,
+  },
+});
+
+// ======================= redux/movieSlice.js =======================
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import axios from "axios";
+
+const API_URL = "http://localhost:5000/movies";
+
+// Fetch Movies
+export const fetchMovies = createAsyncThunk("movies/fetchMovies", async () => {
+  const response = await axios.get(API_URL);
+  return response.data;
+});
+
+// Add Movie
+export const addMovie = createAsyncThunk("movies/addMovie", async (movie) => {
+  const response = await axios.post(API_URL, movie);
+  return response.data;
+});
+
+const movieSlice = createSlice({
+  name: "movies",
+  initialState: { list: [], status: "idle" },
+  reducers: {},
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchMovies.pending, (state) => {
+        state.status = "loading";
+      })
+      .addCase(fetchMovies.fulfilled, (state, action) => {
+        state.status = "succeeded";
+        state.list = action.payload;
+      })
+      .addCase(addMovie.fulfilled, (state, action) => {
+        state.list.push(action.payload);
+      });
+  },
+});
+
+export default movieSlice.reducer;
+
+// ======================= components/Navbar.jsx =======================
+import React from "react";
+import { Link } from "react-router-dom";
+
+const Navbar = () => {
+  return (
+    <nav style={{ padding: "10px", backgroundColor: "#222", color: "white" }}>
+      <h2>🎬 MovieApp</h2>
+      <div>
+        <Link to="/" style={{ marginRight: "15px", color: "white" }}>Home</Link>
+        <Link to="/add" style={{ marginRight: "15px", color: "white" }}>Add Movie</Link>
+        <Link to="/register" style={{ marginRight: "15px", color: "white" }}>Register</Link>
+        <Link to="/login" style={{ color: "white" }}>Login</Link>
+      </div>
+    </nav>
+  );
+};
+
+export default Navbar;
+
+// ======================= components/RegisterForm.jsx =======================
+import React, { useState } from "react";
+
+const RegisterForm = () => {
+  const [formData, setFormData] = useState({ username: "", email: "", password: "" });
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    console.log("Registered:", formData);
+    alert("Registration Successful!");
+  };
+
+  return (
+    <div>
+      <h2>Register</h2>
+      <form onSubmit={handleSubmit}>
+        <input type="text" name="username" placeholder="Username" onChange={handleChange} required />
+        <input type="email" name="email" placeholder="Email" onChange={handleChange} required />
+        <input type="password" name="password" placeholder="Password" onChange={handleChange} required />
+        <button type="submit">Register</button>
+      </form>
+    </div>
+  );
+};
+
+export default RegisterForm;
+
+// ======================= components/LoginForm.jsx =======================
+import React, { useState } from "react";
+
+const LoginForm = () => {
+  const [loginData, setLoginData] = useState({ email: "", password: "" });
+
+  const handleChange = (e) => {
+    setLoginData({ ...loginData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    console.log("Logged in:", loginData);
+    alert("Login Successful!");
+  };
+
+  return (
+    <div>
+      <h2>Login</h2>
+      <form onSubmit={handleSubmit}>
+        <input type="email" name="email" placeholder="Email" onChange={handleChange} required />
+        <input type="password" name="password" placeholder="Password" onChange={handleChange} required />
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  );
+};
+
+export default LoginForm;
+
+// ======================= pages/MovieForm.jsx =======================
+import React, { useState } from "react";
+import { useDispatch } from "react-redux";
+import { addMovie } from "../redux/movieSlice";
+
+const MovieForm = () => {
+  const [movie, setMovie] = useState({ title: "", year: "", rating: "", poster: "" });
+  const dispatch = useDispatch();
+
+  const handleChange = (e) => {
+    setMovie({ ...movie, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    dispatch(addMovie(movie));
+    alert("Movie Added!");
+    setMovie({ title: "", year: "", rating: "", poster: "" });
+  };
+
+  return (
+    <div>
+      <h2>Add New Movie</h2>
+      <form onSubmit={handleSubmit}>
+        <input name="title" placeholder="Title" value={movie.title} onChange={handleChange} required />
+        <input name="year" placeholder="Year" value={movie.year} onChange={handleChange} required />
+        <input name="rating" placeholder="Rating" value={movie.rating} onChange={handleChange} required />
+        <input name="poster" placeholder="Poster URL" value={movie.poster} onChange={handleChange} required />
+        <button type="submit">Add Movie</button>
+      </form>
+    </div>
+  );
+};
+
+export default MovieForm;
+
+// ======================= pages/MovieList.jsx =======================
+import React, { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { fetchMovies } from "../redux/movieSlice";
+
+const MovieList = () => {
+  const dispatch = useDispatch();
+  const movies = useSelector((state) => state.movies.list);
+  const status = useSelector((state) => state.movies.status);
+
+  useEffect(() => {
+    dispatch(fetchMovies());
+  }, [dispatch]);
+
+  if (status === "loading") return <p>Loading movies...</p>;
+
+  return (
+    <div>
+      <h2>Movie List</h2>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "15px" }}>
+        {movies.map((m) => (
+          <div key={m.id} style={{ border: "1px solid #ccc", padding: "10px", width: "200px" }}>
+            <img src={m.poster} alt={m.title} width="180" height="250" />
+            <h3>{m.title}</h3>
+            <p>Year: {m.year}</p>
+            <p>Rating: {m.rating}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default MovieList;
+
+// ======================= App.jsx =======================
+import React from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Provider } from "react-redux";
+import { store } from "./redux/store";
+
+import Navbar from "./components/Navbar";
+import RegisterForm from "./components/RegisterForm";
+import LoginForm from "./components/LoginForm";
+import MovieForm from "./pages/MovieForm";
+import MovieList from "./pages/MovieList";
+
+const App = () => {
+  return (
+    <Provider store={store}>
+      <BrowserRouter>
+        <Navbar />
+        <div style={{ padding: "20px" }}>
+          <Routes>
+            <Route path="/" element={<MovieList />} />
+            <Route path="/add" element={<MovieForm />} />
+            <Route path="/register" element={<RegisterForm />} />
+            <Route path="/login" element={<LoginForm />} />
+          </Routes>
+        </div>
+      </BrowserRouter>
+    </Provider>
+  );
+};
+
+export default App;
+
+
+
+
+// ======================= pages/MovieList.jsx =======================
+import React, { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { fetchMovies } from "../redux/movieSlice";
+
+const MovieList = () => {
+  const dispatch = useDispatch();
+  const movies = useSelector((state) => state.movies.list);
+  const status = useSelector((state) => state.movies.status);
+
+  // 🔹 Local state for search and sort
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortField, setSortField] = useState("title");
+  const [sortOrder, setSortOrder] = useState("asc"); // asc or desc
+
+  // Fetch movies from API
+  useEffect(() => {
+    dispatch(fetchMovies());
+  }, [dispatch]);
+
+  // 🔹 Filter by search term
+  const filteredMovies = movies.filter((movie) =>
+    movie.title.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  // 🔹 Sort logic
+  const sortedMovies = [...filteredMovies].sort((a, b) => {
+    if (sortField === "year" || sortField === "rating") {
+      const numA = parseFloat(a[sortField]);
+      const numB = parseFloat(b[sortField]);
+      return sortOrder === "asc" ? numA - numB : numB - numA;
+    } else {
+      // sort by title
+      return sortOrder === "asc"
+        ? a.title.localeCompare(b.title)
+        : b.title.localeCompare(a.title);
+    }
+  });
+
+  if (status === "loading") return <p>Loading movies...</p>;
+
+  return (
+    <div>
+      <h2>🎬 Movie List</h2>
+
+      {/* 🔹 Search and Sort Controls */}
+      <div style={{ marginBottom: "20px", display: "flex", gap: "10px", alignItems: "center" }}>
+        {/* Search input */}
+        <input
+          type="text"
+          placeholder="Search by title..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{ padding: "8px", width: "200px" }}
+        />
+
+        {/* Sort Field */}
+        <select
+          value={sortField}
+          onChange={(e) => setSortField(e.target.value)}
+          style={{ padding: "8px" }}
+        >
+          <option value="title">Title</option>
+          <option value="year">Year</option>
+          <option value="rating">Rating</option>
+        </select>
+
+        {/* Sort Order */}
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value)}
+          style={{ padding: "8px" }}
+        >
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
+
+      {/* 🔹 Movie Cards */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "15px" }}>
+        {sortedMovies.length > 0 ? (
+          sortedMovies.map((m) => (
+            <div
+              key={m.id}
+              style={{
+                border: "1px solid #ccc",
+                padding: "10px",
+                width: "200px",
+                borderRadius: "8px",
+                backgroundColor: "#fafafa",
+              }}
+            >
+              <img
+                src={m.poster}
+                alt={m.title}
+                width="180"
+                height="250"
+                style={{ borderRadius: "5px" }}
+              />
+              <h3>{m.title}</h3>
+              <p>Year: {m.year}</p>
+              <p>Rating: {m.rating}</p>
+            </div>
+          ))
+        ) : (
+          <p>No movies found.</p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default MovieList;
